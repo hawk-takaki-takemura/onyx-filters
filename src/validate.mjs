@@ -116,8 +116,11 @@ export function validate({ network, cosmetic, previous, bounds = {} }) {
  * 分類の確認。基本の定義より緩い: 主要な広告配信が止まっているかは見ない。
  * network: buildNetwork の返り値, cosmetic: buildCosmetic の返り値（なければ null）
  * previous: 前回の manifest の categories[id]（counts を比べる）, min: {network, generic, domains}
+ * sources: 今回の取り込み元 [{id, ok, rules}]（rules は読めたルールの数。上限で削る前）
+ * 取り込み元ごとにも 4 割の減少を見る（上限のある分類では、ほかの取り込み元が埋めて合計では気づけないため）。
+ * 前回あった任意の取り込み元が今回取れないときは、合計の減少は見ない（残りの取り込み元だけで作る）。
  */
-export function validateCategory({ network, cosmetic, previous, min = {} }) {
+export function validateCategory({ network, cosmetic, previous, min = {}, sources = [] }) {
   const errors = [];
   const rules = network.rules.map((c, i) => expand(c, i + 1));
   const counts = { network: rules.length, generic: cosmetic?.generic.length || 0, domains: cosmetic?.stats.domains || 0 };
@@ -127,6 +130,12 @@ export function validateCategory({ network, cosmetic, previous, min = {} }) {
   checkShape(rules, errors, true);
   checkMustNotBlock(rules, errors, { mainFrame: true });
   if (cosmetic) checkSkeleton(cosmetic, errors);
-  checkDrop(previous?.counts, Object.entries(counts), errors);
-  return { ok: !errors.length, errors, counts };
+  const prevSources = new Map((previous?.sources || []).filter(s => s.ok).map(s => [s.id, s]));
+  for (const s of sources) {
+    const old = prevSources.get(s.id)?.rules;
+    if (s.ok && old && s.rules < old * 0.6) errors.push(`${s.id} が前回 ${old} から ${s.rules} に減った（4 割を超える減少）`);
+  }
+  const lost = [...prevSources.keys()].filter(id => !sources.some(s => s.id === id && s.ok));
+  if (!lost.length) checkDrop(previous?.counts, Object.entries(counts), errors);
+  return { ok: !errors.length, errors, counts, lost };
 }

@@ -32,14 +32,16 @@ GitHub Actions が毎日 03:00 (JST) に取り込み元のリストを取得し�
 | 分類 | 内容 | ネットワークの上限 | 取り込み元 | ライセンス |
 |---|---|---|---|---|
 | `social` ソーシャルボタン | 共有・いいねのボタンや SNS の埋め込みを隠す（ほとんどが非表示） | 3,000 | [Fanboy's Social Blocking List](https://easylist.to/)<br>[AdGuard Social Media filter](https://github.com/AdguardTeam/AdguardFilters) | GPL-3.0 / CC BY-SA 3.0<br>GPL-3.0 |
-| `security` 危険なサイト | マルウェアの配布に使われているサイトを、ページごと止める | 4,000 | [Malicious URL Blocklist](https://gitlab.com/malware-filter/urlhaus-filter)（[URLhaus](https://urlhaus.abuse.ch/) のいま動いているドメイン） | CC0（URLhaus）/ MIT |
+| `security` 危険なサイト | マルウェアの配布や、アドウェア・パスワードを盗むなどの危険があるサイトを、ページごと止める | 4,000 | [Malicious URL Blocklist](https://gitlab.com/malware-filter/urlhaus-filter)（[URLhaus](https://urlhaus.abuse.ch/) のいま動いているドメイン）<br>[uBlock filters – Badware risks](https://github.com/uBlockOrigin/uAssets)（任意） | CC0（URLhaus）/ MIT<br>GPL-3.0 |
 | `adult` 成人向け広告 | EasyList の成人向けの部分。基本の定義では予算で削られる分を確実に入れる | 3,000 | [EasyList](https://github.com/easylist/easylist/tree/master/easylist_adult) の `easylist_adult/`（ポップアップ用のファイルは Safari で表せないので除く） | GPL-3.0 / CC BY-SA 3.0 |
 
 - 並べ方と上限での削り方は基本の定義と同じです（人気順の表も使います）。
 - 基本の定義とまったく同じルール（flags・urlFilter・種類・ドメインが同じ）は入れません。Safari の 30,000 件の枠を無駄にしないためです。
   非表示も、基本の定義にある汎用セレクタと、同じドメインの同じセレクタは入れません。分類は基本の定義と一緒に読まれる前提です。
-- `security` のルールはすべて、ページそのもの（`main_frame`）も含むすべての種類を止めます。ページを止めるルールはホストに結びついたものだけです。
-- フィッシングのリストは、商用での再配布をはっきり認めているものが見つからないので、いまは入れていません。
+- `security` のルールはすべて、ページそのもの（`main_frame`）も含むすべての種類を止めます。ページを止めるルールはホストに結びついたものだけです
+  （`||name.` のような TLD を問わない書き方や、正規表現・`$to=` などは捨てます）。非表示は作りません。
+  URLhaus を先に入れ、残りの枠に Badware risks を人気順で入れます。Badware risks が取れないときは URLhaus だけで作ります。
+- フィッシングを専門に集めたリストは、商用での再配布をはっきり認めているものが見つからないので、いまは入れていません。
 - 分類の取り込み元が取れないとき・確かめに通らないときは、build を止めずに、その分類だけ前回の分をそのまま配ります
   （前回のファイルは gh-pages から戻したものが残っています）。前回の分がなければ、その分類は今回は載せません。
 
@@ -57,6 +59,7 @@ GitHub Actions が毎日 03:00 (JST) に取り込み元のリストを取得し�
   前回から件数が 4 割を超えて減っていないこと。
 - 分類は、主要な広告配信が止まるかは見ずに、残りを同じように確かめます（止めてはいけないページそのものを止めないことも）。
   件数の下限は分類ごとに `min` で決めます（いまの件数のおよそ 3 分の 1）。
+  4 割の減少は、合計と取り込み元ごと（上限で削る前の件数）の両方で見ます。前回あった任意の取り込み元が取れないときは、合計では見ません。
 
 ## 出力 (v1)
 
@@ -80,12 +83,13 @@ GitHub Actions が毎日 03:00 (JST) に取り込み元のリストを取得し�
       "network":  { "path": "social-network.json",  "sha256": "…", "bytes": 58490 },
       "cosmetic": { "path": "social-cosmetic.json", "sha256": "…", "bytes": 1463551 },
       "counts": { "network": 1244, "generic": 10534, "domains": 19222 },
-      "sources": [{ "id": "fanboy-social", "title": "…", "homepage": "…", "license": "…", "ok": true, "version": "…" }]
+      "sources": [{ "id": "fanboy-social", "title": "…", "homepage": "…", "license": "…", "ok": true, "version": "…", "rules": 13889 }]
     }
   }
   ```
 
   `version` はその分類のファイルを最後に作った版です（前回の分を残したときは古いまま）。
+  `sources[].rules` はその取り込み元から読めたルールの数（上限で削る前。取り込み元ごとの減少の確認に使う）です。
   分類のファイルが 1 つでも変われば、manifest 全体の `version` も変わります。
 
 ## 手元で

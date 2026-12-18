@@ -52,8 +52,8 @@ test('基本の定義は $document のルールを捨てる（アプリ 3.1.0 �
   const doc = cat.rules.find(r => r[1] === '||bad.example^');
   assert.equal(doc[2], MAIN_FRAME);
   assert.deepEqual(expand(doc, 1).condition.resourceTypes, ['main_frame']);
-  // ホストの決まっていない $document は分類でも捨てる
-  assert.equal(buildNetwork([src('el', 3, '/landing/*$document')], { mainFrame: true }).stats.document, 1);
+  // ホストの決まっていない $document は分類でも捨てる（TLD を問わない "||name." も）
+  assert.equal(buildNetwork([src('el', 3, '/landing/*$document\n||discordgift.$document\n||com$document')], { mainFrame: true }).stats.document, 3);
 });
 
 test('危険なサイト: ブロックはすべての種類（main_frame を含む）に広げる。例外はそのまま', () => {
@@ -137,7 +137,7 @@ test('buildCategory: manifest の形と、ファイルの形（network.json / co
   assert.equal(e.title, 'ソーシャル');
   assert.equal(e.version, '2026121800');
   assert.deepEqual(e.counts, { network: 30, generic: 1, domains: 1 });
-  assert.deepEqual(e.sources, [{ id: 'soc', title: 'Soc', homepage: 'https://example.org/', license: 'GPL-3.0', ok: true, version: '7' }]);
+  assert.deepEqual(e.sources, [{ id: 'soc', title: 'Soc', homepage: 'https://example.org/', license: 'GPL-3.0', ok: true, version: '7', rules: 32 }]);
   const files = Object.fromEntries(social.files);
   assert.deepEqual(Object.keys(files), ['social-network.json', 'social-cosmetic.json']);
   for (const k of ['network', 'cosmetic']) {
@@ -214,4 +214,59 @@ test('sameFiles: 分類のファイルが 1 つでも変われば「変わった
   assert.equal(sameFiles(prev, { files, categories: { social: cats.social } }), false);
   assert.equal(sameFiles({ files }, { files, categories: cats }), false);       // 分類のない前回から
   assert.equal(sameFiles(null, prev), false);
+});
+
+// 危険なサイト: URLhaus（必須・先）と Badware risks（任意・あと）
+const sec2Cfg = { title: '危険なサイト', cap: 100, blockAll: true, cosmetic: false, min: { network: 10 },
+  sources: [
+    { id: 'mal', title: 'Mal', tier: 2, required: true, license: 'CC0', homepage: 'https://example.org/' },
+    { id: 'bad', title: 'Bad', tier: 3, required: false, license: 'GPL-3.0', homepage: 'https://example.org/' },
+  ] };
+const badwareText = n => '! Title: Badware\n' + lines(n, i => `||bad${i}.example^$doc`) +
+  '\n||bad-all.example^$all\n||github.com/evil-user/^$doc\n/landing/*$doc\n||discordgift.$doc\n/^https:\\/\\/[a-z]+\\.example\\//$doc\nbad0.example##.download\n||x.example^$doc,to=y.example\n';
+
+test('危険なサイト: URLhaus を先に、Badware を上限まで。$doc もホストだけのルールもすべての種類に。非表示は作らない', async () => {
+  const local = tmp();
+  fs.writeFileSync(path.join(local, 'mal.txt'), listText('mal', 30));
+  fs.writeFileSync(path.join(local, 'bad.txt'), badwareText(30));
+  const r = await buildCategory('security', { ...sec2Cfg, cap: 40 }, { opt: { local }, base: emptyBase(), previous: null, dir: tmp(), version: '2026121800' });
+  assert.equal(r.status, 'built');
+  assert.deepEqual(r.files.map(f => f[0]), ['security-network.json']);
+  const rules = JSON.parse(r.files[0][1]).rules;
+  assert.equal(rules.length, 40);
+  assert.deepEqual(rules.slice(0, 30).map(x => x[1]), lines(30, i => `||mal${i}.example^`).split('\n'));
+  assert.ok(rules.slice(30).every(x => x[1].startsWith('||bad') || x[1].startsWith('||github.com/')));
+  assert.ok(rules.every(x => x[2] === ALL_TYPES_MASK));
+  assert.deepEqual(r.network.bySource, { mal: 30, bad: 10 });
+  assert.equal(r.network.document, 2);                         // ホストの決まっていない $doc と ||name.
+  assert.equal(r.network.cut, 22);                             // 32 件のうち 10 件だけ入る
+});
+
+test('危険なサイト: Badware が取れなくても URLhaus だけで作る。取り込み元ごとの減少は見る', async () => {
+  const local = tmp(), dir = tmp();
+  fs.writeFileSync(path.join(local, 'mal.txt'), listText('mal', 40));
+  fs.writeFileSync(path.join(local, 'bad.txt'), badwareText(30));
+  const first = await buildCategory('security', sec2Cfg, { opt: { local }, base: emptyBase(), previous: null, dir, version: '2026121800' });
+  for (const [name, json] of first.files) fs.writeFileSync(path.join(dir, name), json);
+  const previous = { categories: { security: first.entry } };
+  assert.equal(first.entry.counts.network, 72);
+
+  // Badware が取れない: 72 → 40 件（合計の 4 割を超える減少は見ない）でも作る
+  fs.rmSync(path.join(local, 'bad.txt'));
+  const noBad = await quiet(() => buildCategory('security', sec2Cfg, { opt: { local }, base: emptyBase(), previous, dir, version: '2026121900' }));
+  assert.equal(noBad.status, 'built');
+  assert.equal(noBad.entry.counts.network, 40);
+  assert.deepEqual(noBad.entry.sources.map(s => [s.id, s.ok]), [['mal', true], ['bad', false]]);
+
+  // URLhaus が大きく減ったら、Badware が上限まで埋めて合計が変わらなくても弾く
+  fs.writeFileSync(path.join(local, 'mal.txt'), listText('mal', 20));
+  fs.writeFileSync(path.join(local, 'bad.txt'), badwareText(60));
+  const malDrop = await quiet(() => buildCategory('security', sec2Cfg, { opt: { local }, base: emptyBase(), previous, dir, version: '2026121900' }));
+  assert.equal(malDrop.status, 'kept');
+  assert.match(malDrop.error, /検証に失敗（1 件）/);
+
+  // 必須の URLhaus が取れなければ前回の分
+  fs.rmSync(path.join(local, 'mal.txt'));
+  const noMal = await quiet(() => buildCategory('security', sec2Cfg, { opt: { local }, base: emptyBase(), previous, dir, version: '2026121900' }));
+  assert.equal(noMal.status, 'kept');
 });

@@ -30,6 +30,7 @@ export function anchoredHost(r) {
   return m ? m[1] : null;
 }
 // 条件のないルール。種類は指定なしか、すべて（危険なサイトの分類で強制したもの）
+const FULL_HOST = /^[a-z0-9-]+(\.[a-z0-9-]+)+$/;
 const isPlain = r => !r.include.length && !r.exclude.length && !r.party && !r.matchCase && (!typesMask(r) || typesMask(r) === ALL_TYPES_MASK);
 
 /** compact な 1 件の比較用の鍵（ドメインの並び順は問わない） */
@@ -81,8 +82,8 @@ export function buildNetwork(sources, { budget = 28000, ranks = new Map(), mainF
   for (const s of sources) for (const raw of s.parsed.network) {
     stats.input++;
     const r = prep(raw);
-    // ページそのもの（main_frame）を止めるのは、分類で、ホストに結びついたルールだけ
-    if (typesMask(r) & MAIN_FRAME && (!(mainFrame || forceAll) || !anchoredHost(r)?.includes('.'))) { stats.document++; continue; }
+    // ページそのもの（main_frame）を止めるのは、分類で、ホストに結びついたルールだけ（"||name." のような TLD を問わない書き方は除く）
+    if (typesMask(r) & MAIN_FRAME && (!(mainFrame || forceAll) || !FULL_HOST.test(anchoredHost(r) || ''))) { stats.document++; continue; }
     const k = ruleKey(r);
     if (bad.has(k)) { stats.badfiltered++; continue; }
     if (byKey.has(k)) { stats.duplicates++; continue; }

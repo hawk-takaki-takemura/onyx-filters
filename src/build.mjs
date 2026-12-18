@@ -121,12 +121,15 @@ export async function buildCategory(id, c, { opt = {}, ranks = new Map(), base, 
     if (!/^[a-z0-9-]+$/.test(id)) throw new Error('分類の id が不正');
     const loaded = await loadSources(c.sources, opt);
     const network = buildNetwork(loaded.sources, { budget: c.cap, ranks, mainFrame: true, forceAll: !!c.blockAll, skip: base.keys });
-    const cosmetic = withoutBase(buildCosmetic(loaded.sources), base.cosmetic);
-    const check = validateCategory({ network, cosmetic, previous: prev, min: c.min });
+    // cosmetic: false の分類は非表示を作らない
+    const cosmetic = withoutBase(buildCosmetic(c.cosmetic === false ? [] : loaded.sources), base.cosmetic);
+    const meta = loaded.meta.map(m => m.ok ? { ...m, rules: loaded.parseStats[m.id].network + loaded.parseStats[m.id].cosmetic } : m);
+    const check = validateCategory({ network, cosmetic, previous: prev, min: c.min, sources: meta });
     if (!check.ok) {
       for (const e of check.errors) console.error(`✗ ${id}: ${e}`);
       throw new Error(`検証に失敗（${check.errors.length} 件）`);
     }
+    if (check.lost.length) console.warn(`! 分類 ${id} は ${check.lost.join(', ')} を除いて作る（合計の減少は見ない）`);
     const files = [], out = {};
     const add = (kind, json) => {
       const name = `${id}-${kind}.json`;
@@ -136,7 +139,7 @@ export async function buildCategory(id, c, { opt = {}, ranks = new Map(), base, 
     if (network.rules.length) add('network', JSON.stringify({ schema: SCHEMA, rules: network.rules }));
     if (cosmetic.generic.length || cosmetic.stats.domains) add('cosmetic', JSON.stringify({ schema: SCHEMA, generic: cosmetic.generic, entity: cosmetic.entity, buckets: cosmetic.buckets }));
     const same = prev && prev.network?.sha256 === out.network?.sha256 && prev.cosmetic?.sha256 === out.cosmetic?.sha256;
-    const entry = { title: c.title, version: same ? prev.version : version, ...out, counts: check.counts, sources: loaded.meta };
+    const entry = { title: c.title, version: same ? prev.version : version, ...out, counts: check.counts, sources: meta };
     return { status: 'built', entry, files, network: network.stats, cosmetic: cosmetic.stats, parse: loaded.parseStats };
   } catch (e) {
     console.warn(`! 分類 ${id} を作れない: ${e.message}`);

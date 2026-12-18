@@ -1,0 +1,34 @@
+name: 消えていない広告 (Missed ad)
+description: Onyx で止まらなかった・隠れなかった広告を知らせる (Report an ad that Onyx did not block)
+labels: ["missed-ad"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        この報告は誰でも見られる場所に公開されます。名前・メールアドレス・住所などの個人情報は書かないでください。
+        URL の `?` から後ろ（クエリ文字列）は消してください。ログインしないと見られないページや、個人のページの URL は書かないでください。
+
+        Reports are public. Please do not include personal information (name, email, address, etc.).
+        Remove the query string (everything after `?`) from the URL, and do not report pages that require a login or are personal to you.
+  - type: input
+    id: page_url
+    attributes:
+      label: 広告が出たページの URL (Page URL)
+      description: "例 (e.g.): https://example.com/news/123"
+      placeholder: https://
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: どこにどんな広告が出たか (Where and what kind of ad)
+      description: ページのどのあたりに、どんな広告が出たか。スクリーンショットがあると助かります（個人情報が写っていないか確かめてください）。 (Where on the page and what kind of ad. Screenshots are welcome — please check they show no personal information.)
+    validations:
+      required: false
+  - type: input
+    id: app_version
+    attributes:
+      label: Onyx のバージョン / 定義の版 (Onyx version / definitions version)
+      placeholder: "3.1.0 / 2026121814"
+    validations:
+      required: false
