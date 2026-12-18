@@ -3,9 +3,11 @@
 // 表せない行（スクリプトレット・拡張 CSS・リダイレクトなど）は理由つきで捨てる。
 import { domainToASCII } from 'node:url';
 
-// DNR の resourceTypes（main_frame は決してブロックしない）
+// DNR の resourceTypes。ビットの位置はアプリと同じ並びなので、足すときは末尾に。
+// main_frame（ページそのもの）は $document のルールと、危険なサイトの分類で強制したときだけ立つ。
+// ~種類 や指定なしには含めない（基本の定義ではページそのものを止めない）。
 export const TYPES = ['sub_frame', 'stylesheet', 'script', 'image', 'font', 'object',
-  'xmlhttprequest', 'ping', 'media', 'websocket', 'other'];
+  'xmlhttprequest', 'ping', 'media', 'websocket', 'other', 'main_frame'];
 const TYPE_ALIAS = {
   script: 'script', image: 'image', stylesheet: 'stylesheet', css: 'stylesheet', object: 'object',
   'object-subrequest': 'object', xmlhttprequest: 'xmlhttprequest', xhr: 'xmlhttprequest',
@@ -129,7 +131,12 @@ export function parseLine(line) {
       if (m && normDomain(m[1])) return { kind: 'docexception', domain: normDomain(m[1]), what };
       return { kind: 'skip', reason: 'network:' + name };
     }
-    if (name === 'document' || name === 'doc') return { kind: 'skip', reason: 'network:document' };
+    // ブロックの $document はページそのもの（main_frame）を止める。基本の定義では build が捨てる
+    if (name === 'document' || name === 'doc') {
+      if (neg) return { kind: 'skip', reason: 'network:document' };
+      (r.types ||= []).push('main_frame');
+      continue;
+    }
     if (UNSUPPORTED.has(name)) return { kind: 'skip', reason: 'network:' + name };
     if (IGNORE.has(name)) continue;
     if (name === 'third-party' || name === '3p') { r.party = neg ? 1 : 3; continue; }

@@ -74,6 +74,40 @@ export function buildCosmetic(sources) {
   return { generic: genericList, buckets, entity, stats };
 }
 
+/**
+ * 分類の非表示から、基本の定義がもう配っているものを除く（分類は基本の定義と一緒に読まれる）。
+ * 除くのは、同じ汎用セレクタと、同じドメインの同じ隠すセレクタ (h) だけ。例外 (x) と印 (c) はそのまま残す。
+ * 汎用を使わない印 (g) は、分類に汎用がなければ意味がないので除く。
+ */
+export function withoutBase(cos, base) {
+  const baseGeneric = new Set(base.generic);
+  const generic = cos.generic.filter(s => !baseGeneric.has(s));
+  const stats = { ...cos.stats, inBase: cos.generic.length - generic.length, specific: 0, domains: 0 };
+  const strip = (o, b) => {
+    const r = { ...o };
+    if (o.h && b?.h) {
+      const bh = new Set(b.h);
+      const h = o.h.filter(s => !bh.has(s));
+      stats.inBase += o.h.length - h.length;
+      if (h.length) r.h = h; else delete r.h;
+    }
+    if (!generic.length) delete r.g;
+    if (!Object.keys(r).length) return null;
+    stats.specific += r.h ? r.h.length : 0;
+    stats.domains++;
+    return r;
+  };
+  const buckets = {}, entity = {};
+  for (const [k, m] of Object.entries(cos.buckets)) {
+    buckets[k] = {};
+    for (const [d, o] of Object.entries(m)) { const r = strip(o, base.buckets[k]?.[d]); if (r) buckets[k][d] = r; }
+  }
+  for (const [d, o] of Object.entries(cos.entity)) { const r = strip(o, base.entity[d]); if (r) entity[d] = r; }
+  stats.generic = generic.length;
+  stats.entityDomains = Object.keys(entity).length;
+  return { generic, buckets, entity, stats };
+}
+
 /** アプリと同じ手順で、あるホストに効くセレクタを求める（テストと検証用） */
 export function selectorsFor(host, cos) {
   const cands = [];

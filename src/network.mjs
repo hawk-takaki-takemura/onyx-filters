@@ -1,13 +1,15 @@
 // ネットワークのルールを集め、重複と例外を畳み、Safari の動的ルールの予算に収める。
 import { TYPES, parseLine } from './parse.mjs';
 
-export const ALL_TYPES_MASK = (1 << TYPES.length) - 1;
+export const ALL_TYPES_MASK = (1 << TYPES.length) - 1;          // main_frame も含むすべて
+export const MAIN_FRAME = 1 << TYPES.indexOf('main_frame');
+const SUB_TYPES_MASK = ALL_TYPES_MASK & ~MAIN_FRAME;              // main_frame 以外すべて（~種類 の基準）
 // 出力の flags
 export const F_ALLOW = 1, F_IMPORTANT = 2, F_MATCH_CASE = 4, F_THIRD = 8, F_FIRST = 16;
 
 export function typesMask(r) {
   if (!r.types && !r.notTypes) return 0;                       // 0 = 指定なし（main_frame 以外すべて）
-  let m = r.types ? r.types.reduce((a, t) => a | (1 << TYPES.indexOf(t)), 0) : ALL_TYPES_MASK;
+  let m = r.types ? r.types.reduce((a, t) => a | (1 << TYPES.indexOf(t)), 0) : SUB_TYPES_MASK;
   for (const t of r.notTypes || []) m &= ~(1 << TYPES.indexOf(t));
   return m;
 }
@@ -27,7 +29,15 @@ export function anchoredHost(r) {
   const m = r.pattern.match(/^\|\|([a-z0-9.-]+)(?=[\^/:?]|$)/);
   return m ? m[1] : null;
 }
-const isPlain = r => !r.include.length && !r.exclude.length && !r.party && !typesMask(r) && !r.matchCase;
+// 条件のないルール。種類は指定なしか、すべて（危険なサイトの分類で強制したもの）
+const isPlain = r => !r.include.length && !r.exclude.length && !r.party && !r.matchCase && (!typesMask(r) || typesMask(r) === ALL_TYPES_MASK);
+
+/** compact な 1 件の比較用の鍵（ドメインの並び順は問わない） */
+export function compactKey(c) {
+  const [f, urlFilter, mask, inc, exc] = c;
+  const sorted = d => Array.isArray(d) ? [...d].sort() : 0;
+  return JSON.stringify([f, urlFilter, mask, sorted(inc), sorted(exc)]);
+}
 
 /** Umbrella の top-1m.csv（"rank,host"）から、ドメインとその親ドメインの最良順位を引く表を作る */
 export function rankTable(csv) {
@@ -52,20 +62,27 @@ export function rankTable(csv) {
 
 /**
  * sources: [{id, tier, parsed: {network, badfilters}}]（tier 昇順）
+ * mainFrame: $document（main_frame）のルールを残すか。基本の定義では捨てる（アプリ 3.1.0 は main_frame を知らない）
+ * forceAll: ブロックのルールをすべての種類（main_frame を含む）に広げる。危険なサイトの分類で使う（mainFrame も兼ねる）
+ * skip: compactKey の集合。ここにあるルール（基本の定義にもう入っているもの）は入れない
  * 返り値: { rules: [[flags, urlFilter, types, inc?, exc?], ...]（優先度の高い順）, stats }
  */
-export function buildNetwork(sources, { budget = 28000, ranks = new Map() } = {}) {
-  const stats = { input: 0, duplicates: 0, badfiltered: 0, foldedByException: 0, redundantSubdomain: 0, cut: 0, kept: 0, bySource: {} };
+export function buildNetwork(sources, { budget = 28000, ranks = new Map(), mainFrame = false, forceAll = false, skip = null } = {}) {
+  const stats = { input: 0, duplicates: 0, badfiltered: 0, document: 0, foldedByException: 0, redundantSubdomain: 0, inBase: 0, cut: 0, kept: 0, bySource: {} };
+  const prep = r => forceAll && !r.allow ? { ...r, types: [...TYPES], notTypes: null } : r;
   // 1) badfilter
   const bad = new Set();
   for (const s of sources) for (const t of s.parsed.badfilters) {
     const r = parseLine(t);
-    if (r.kind === 'network') bad.add(ruleKey(r));
+    if (r.kind === 'network') bad.add(ruleKey(prep(r)));
   }
   // 2) 重複を落とす（tier の小さい方を残す）
   const byKey = new Map();
-  for (const s of sources) for (const r of s.parsed.network) {
+  for (const s of sources) for (const raw of s.parsed.network) {
     stats.input++;
+    const r = prep(raw);
+    // ページそのもの（main_frame）を止めるのは、分類で、ホストに結びついたルールだけ
+    if (typesMask(r) & MAIN_FRAME && (!(mainFrame || forceAll) || !anchoredHost(r)?.includes('.'))) { stats.document++; continue; }
     const k = ruleKey(r);
     if (bad.has(k)) { stats.badfiltered++; continue; }
     if (byKey.has(k)) { stats.duplicates++; continue; }
@@ -99,16 +116,23 @@ export function buildNetwork(sources, { budget = 28000, ranks = new Map() } = {}
   }
   rules = rules.filter(r => !drop.has(r));
 
-  // 4) 親ドメインを丸ごと止めるルールがあれば、子ドメインの同じ形のルールは要らない
-  const plainHosts = new Set(rules.filter(r => !r.allow && !r.important && isPlain(r) && hostOnly(r)).map(hostOnly));
+  // 4) 親ドメインを丸ごと止めるルールがあれば、子ドメインの同じ形のルールは要らない（種類も同じときだけ）
+  const plainHosts = new Set(rules.filter(r => !r.allow && !r.important && isPlain(r) && hostOnly(r)).map(r => hostOnly(r) + '\t' + typesMask(r)));
   rules = rules.filter(r => {
     if (r.allow || r.important || !isPlain(r)) return true;
     const h = hostOnly(r);
     if (!h) return true;
     for (let p = h.indexOf('.'); p >= 0; p = h.indexOf('.', p + 1)) {
-      if (plainHosts.has(h.slice(p + 1))) { stats.redundantSubdomain++; return false; }
+      if (plainHosts.has(h.slice(p + 1) + '\t' + typesMask(r))) { stats.redundantSubdomain++; return false; }
     }
     return true;
+  });
+
+  // 4') 分類: 基本の定義にまったく同じルールがあれば入れない（Safari の 30,000 件の枠を無駄にしない）
+  if (skip) rules = rules.filter(r => {
+    if (!skip.has(compactKey(compact(r)))) return true;
+    stats.inBase++;
+    return false;
   });
 
   // 5) 並べる: 日本向け・独自（tier 0-2）→ 例外 → important → どのサイトにも効くパス → ホストに結びついたもの（人気順）

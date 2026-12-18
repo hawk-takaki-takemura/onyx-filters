@@ -42,7 +42,7 @@ test('Safari で表せないものは捨てる', () => {
   assert.equal(parseLine('||example.com^$redirect=noopjs').kind, 'skip');
   assert.equal(parseLine('||example.com^$popup').kind, 'skip');
   assert.equal(parseLine('||example.com^$csp=script-src').kind, 'skip');
-  assert.equal(parseLine('||example.com^$document').kind, 'skip');
+  assert.equal(parseLine('||example.com^$~document').kind, 'skip');
   assert.equal(parseLine('$script,domain=example.com').reason, 'network:too-broad');
   assert.equal(parseLine('/ad').reason, 'network:too-short');
   assert.equal(parseLine('||例え.jp^$domain=*.com').kind, 'skip');
