@@ -1,0 +1,12 @@
+{
+  "name": "onyx-filters",
+  "private": true,
+  "description": "Onyx (Safari 機能拡張) が毎日読み込む広告ブロックの定義を作る",
+  "license": "GPL-3.0-or-later",
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "build": "node src/build.mjs --out public --rank top-1m.csv"
+  }
+}

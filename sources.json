@@ -1,0 +1,59 @@
+{
+  "comment": "tier が小さいほど優先。予算 (Safari の動的ルール上限) を超えたら tier の大きいほうから削る。required が取れなければ build は失敗し、前日の定義がそのまま配られる。",
+  "sources": [
+    {
+      "id": "onyx",
+      "title": "Onyx 独自ルール",
+      "file": "rules/onyx.txt",
+      "tier": 0,
+      "required": true,
+      "license": "GPL-3.0-or-later",
+      "homepage": "https://github.com/hawk-takaki-takemura/onyx-filters"
+    },
+    {
+      "id": "adguard-japanese",
+      "title": "AdGuard Japanese filter",
+      "url": "https://filters.adtidy.org/extension/safari/filters/7.txt",
+      "tier": 1,
+      "required": true,
+      "license": "GPL-3.0",
+      "homepage": "https://github.com/AdguardTeam/AdguardFilters"
+    },
+    {
+      "id": "yuki-jpf-plus",
+      "title": "Japanese Filter Plus (Yuki2718)",
+      "url": "https://raw.githubusercontent.com/Yuki2718/adblock2/main/japanese/jpf-plus.txt",
+      "tier": 1,
+      "required": false,
+      "license": "GPL-3.0",
+      "homepage": "https://github.com/Yuki2718/adblock2"
+    },
+    {
+      "id": "adguard-mobile",
+      "title": "AdGuard Mobile Ads filter",
+      "url": "https://filters.adtidy.org/extension/safari/filters/11.txt",
+      "tier": 2,
+      "required": false,
+      "license": "GPL-3.0",
+      "homepage": "https://github.com/AdguardTeam/AdguardFilters"
+    },
+    {
+      "id": "easylist",
+      "title": "EasyList",
+      "url": "https://easylist.to/easylist/easylist.txt",
+      "tier": 3,
+      "required": true,
+      "license": "GPL-3.0 or CC BY-SA 3.0",
+      "homepage": "https://easylist.to/"
+    },
+    {
+      "id": "easyprivacy",
+      "title": "EasyPrivacy",
+      "url": "https://easylist.to/easylist/easyprivacy.txt",
+      "tier": 4,
+      "required": true,
+      "license": "GPL-3.0 or CC BY-SA 3.0",
+      "homepage": "https://easylist.to/"
+    }
+  ]
+}

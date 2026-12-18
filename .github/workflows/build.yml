@@ -1,0 +1,67 @@
+name: 定義を作る
+
+on:
+  schedule:
+    - cron: '0 18 * * *'        # 毎日 03:00 JST
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['rules/**', 'src/**', 'sources.json', '.github/workflows/build.yml']
+
+permissions:
+  contents: write                # gh-pages に定義を置く
+  actions: write                 # 60 日動きがなくても定期実行が止まらないようにする
+
+concurrency:
+  group: build
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: テスト
+        run: npm test
+
+      - name: 前回の定義を取り出す
+        run: |
+          mkdir -p public
+          if git fetch --depth=1 origin gh-pages; then
+            git archive FETCH_HEAD | tar -x -C public
+          fi
+
+      - name: 人気順の表（取れなくても続ける）
+        continue-on-error: true
+        run: |
+          curl -fsSL --retry 3 --max-time 300 -o top-1m.csv.zip https://s3-us-west-1.amazonaws.com/umbrella-static/top-1m.csv.zip
+          unzip -o top-1m.csv.zip
+
+      - name: 定義を作る
+        id: build
+        run: node src/build.mjs --out public --rank top-1m.csv
+
+      - name: 公開
+        if: steps.build.outputs.unchanged != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.build.outputs.version }}
+        run: |
+          cd public
+          git init -q -b gh-pages
+          git add -A
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit -q -m "定義 ${VERSION}"
+          git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" gh-pages
+
+      - name: 定期実行を止めさせない
+        if: github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/${GITHUB_REPOSITORY}/actions/workflows/build.yml/enable"
