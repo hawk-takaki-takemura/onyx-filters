@@ -1,0 +1,182 @@
+{
+ "schema": 1,
+ "version": "2026122518",
+ "generatedAt": "2026-12-25T18:07:53.878Z",
+ "checkedAt": "2026-12-25T18:07:53.878Z",
+ "files": {
+  "network": {
+   "path": "network.json",
+   "sha256": "478c4e17b7e13fa0e4c8cc414b1d28dfdb7adce7e4e1c8a93143b61c9982fc8a",
+   "bytes": 1029172
+  },
+  "cosmetic": {
+   "path": "cosmetic.json",
+   "sha256": "85183995948c72e3e1b0959f34abdf921d21903899bed2bf01da22ba1e231eab",
+   "bytes": 1910168
+  }
+ },
+ "counts": {
+  "network": 28000,
+  "allow": 1920,
+  "generic": 13823,
+  "domains": 17091,
+  "specific": 40913
+ },
+ "sources": [
+  {
+   "id": "onyx",
+   "title": "Onyx 独自ルール",
+   "homepage": "https://github.com/hawk-takaki-takemura/onyx-filters",
+   "license": "GPL-3.0-or-later",
+   "ok": true
+  },
+  {
+   "id": "adguard-japanese",
+   "title": "AdGuard Japanese filter",
+   "homepage": "https://github.com/AdguardTeam/AdguardFilters",
+   "license": "GPL-3.0",
+   "ok": true,
+   "version": "2.0.79.64"
+  },
+  {
+   "id": "yuki-jpf-plus",
+   "title": "Japanese Filter Plus (Yuki2718)",
+   "homepage": "https://github.com/Yuki2718/adblock2",
+   "license": "GPL-3.0",
+   "ok": true,
+   "version": "20261224"
+  },
+  {
+   "id": "adguard-mobile",
+   "title": "AdGuard Mobile Ads filter",
+   "homepage": "https://github.com/AdguardTeam/AdguardFilters",
+   "license": "GPL-3.0",
+   "ok": true,
+   "version": "2.0.74.39"
+  },
+  {
+   "id": "nocoin",
+   "title": "NoCoin Filter List",
+   "homepage": "https://github.com/hoshsadiq/adblock-nocoin-list",
+   "license": "MIT",
+   "ok": true,
+   "version": "228"
+  },
+  {
+   "id": "easylist",
+   "title": "EasyList",
+   "homepage": "https://easylist.to/",
+   "license": "GPL-3.0 or CC BY-SA 3.0",
+   "ok": true,
+   "version": "202612251747"
+  },
+  {
+   "id": "easyprivacy",
+   "title": "EasyPrivacy",
+   "homepage": "https://easylist.to/",
+   "license": "GPL-3.0 or CC BY-SA 3.0",
+   "ok": true,
+   "version": "202612251747"
+  }
+ ],
+ "categories": {
+  "social": {
+   "title": "ソーシャルボタン",
+   "version": "2026122518",
+   "network": {
+    "path": "social-network.json",
+    "sha256": "39b231f8adfa8f593d283043b017cadcffba1b39c5dc5cfecb84c2955263c2ce",
+    "bytes": 58538
+   },
+   "cosmetic": {
+    "path": "social-cosmetic.json",
+    "sha256": "1c3858e471d326217fc17d32dd5bccba525b6cac8c4bfba6056d73deb0ca5f56",
+    "bytes": 1466090
+   },
+   "counts": {
+    "network": 1246,
+    "generic": 10534,
+    "domains": 19260
+   },
+   "sources": [
+    {
+     "id": "fanboy-social",
+     "title": "Fanboy's Social Blocking List",
+     "homepage": "https://easylist.to/",
+     "license": "GPL-3.0 or CC BY-SA 3.0",
+     "ok": true,
+     "version": "202612251804",
+     "rules": 13897
+    },
+    {
+     "id": "adguard-social",
+     "title": "AdGuard Social Media filter",
+     "homepage": "https://github.com/AdguardTeam/AdguardFilters",
+     "license": "GPL-3.0",
+     "ok": true,
+     "version": "2.1.37.6",
+     "rules": 15332
+    }
+   ]
+  },
+  "security": {
+   "title": "危険なサイト",
+   "version": "2026122518",
+   "network": {
+    "path": "security-network.json",
+    "sha256": "0b5ea4211cfd561d2d5f9f91e91a1c132152ad50b47a7c99db8e8703dee9d149",
+    "bytes": 128233
+   },
+   "counts": {
+    "network": 4000,
+    "generic": 0,
+    "domains": 0
+   },
+   "sources": [
+    {
+     "id": "urlhaus",
+     "title": "Malicious URL Blocklist (URLhaus, malware-filter)",
+     "homepage": "https://gitlab.com/malware-filter/urlhaus-filter",
+     "license": "CC0 (URLhaus のデータ) / MIT",
+     "ok": true,
+     "version": "2026-12-25T12:09:50Z",
+     "rules": 2331
+    },
+    {
+     "id": "ublock-badware",
+     "title": "uBlock filters – Badware risks",
+     "homepage": "https://github.com/uBlockOrigin/uAssets",
+     "license": "GPL-3.0",
+     "ok": true,
+     "version": "Fri, 25 Dec 2026 06:54:30 +0000",
+     "rules": 4382
+    }
+   ]
+  },
+  "adult": {
+   "title": "成人向け広告",
+   "version": "2026122518",
+   "network": {
+    "path": "adult-network.json",
+    "sha256": "86164d84d188726f090169c36166a5c572042ce8582ce0ce4af599f450e69d6c",
+    "bytes": 36082
+   },
+   "counts": {
+    "network": 1138,
+    "generic": 0,
+    "domains": 0
+   },
+   "sources": [
+    {
+     "id": "easylist-adult",
+     "title": "EasyList（成人向けの部分）",
+     "homepage": "https://github.com/easylist/easylist/tree/master/easylist_adult",
+     "license": "GPL-3.0 or CC BY-SA 3.0",
+     "ok": true,
+     "rules": 2889
+    }
+   ]
+  }
+ },
+ "license": "GPL-3.0-or-later. 取り込み元のリストの著作権とライセンスは sources と categories.*.sources を参照。変換の手順: https://github.com/hawk-takaki-takemura/onyx-filters"
+}
